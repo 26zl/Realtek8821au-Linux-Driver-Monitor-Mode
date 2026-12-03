@@ -11,11 +11,15 @@ on:
     branches: [ final, work-in-progress ]
     paths: [ '**.sh', '.github/workflows/shellcheck.yml' ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   shellcheck:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y shellcheck
