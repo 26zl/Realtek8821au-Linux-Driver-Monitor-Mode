@@ -55,6 +55,11 @@ endif
 
 ccflags-y += -I$(src)/include
 
+# Distribution kernels backport the net_device argument of set_monitor_channel without the version the source checks, so the kernel's header decides.
+ifeq ($(shell awk '/[(][*]set_monitor_channel[)]/,/;/' $(srctree)/include/net/cfg80211.h 2>/dev/null | grep -q 'struct net_device' && echo y),y)
+ccflags-y += -DRTW_MONITOR_CHANNEL_NETDEV
+endif
+
 EXTRA_LDFLAGS += --strip-debug
 
 CONFIG_AUTOCFG_CP = n
