@@ -28,6 +28,13 @@ This fork documents **only** the monitor-mode additions. Everything about the dr
 - **Concurrent (AP + station) mode** → [`docs/Concurrent_Mode.md`](docs/Concurrent_Mode.md)
 - **Anything else about the driver** → [`morrownr/8821au-20210708`](https://github.com/morrownr/8821au-20210708)
 
+## In-kernel driver (rtw88) or this driver
+
+Linux 6.13 and newer ship an in-kernel driver for the same adapters, the module `rtw88_8821au` (before kernel 6.16 its USB driver, as `/sys/bus/usb/drivers/` shows it, is named `rtw_8821au`). `tools/monitor-mode.sh` and `tools/status.sh` work with either driver, so the out-of-tree driver is only needed if the in-kernel one does not work for your adapter or workflow; check with `iw dev` and `lsmod | grep -E '8821au'` before installing.
+
+- `install-driver.sh` copies [`8821au.conf`](8821au.conf) to `/etc/modprobe.d/`, which blacklists `rtw88_8821au` so that only this driver loads.
+- To go back to the in-kernel driver, run `sudo ./remove-driver.sh` (it deletes that file) and reboot. Check that no other file in `/etc/modprobe.d/` blacklists `rtw88_8821au`.
+
 ## Quick Start
 
 1. Clone this repository and plug in the RTL8821AU/RTL8811AU USB adapter you plan to use.
