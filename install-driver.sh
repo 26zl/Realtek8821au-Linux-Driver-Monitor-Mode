@@ -237,6 +237,17 @@ if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
 fi
 
 
+# The removal steps below delete the installed options file; keep edits under a name modprobe ignores.
+if [ -f "/etc/modprobe.d/${OPTIONS_FILE}" ] && ! cmp -s "/etc/modprobe.d/${OPTIONS_FILE}" "${OPTIONS_FILE}"; then
+	OPTIONS_BACKUP="/etc/modprobe.d/${OPTIONS_FILE}.bak-$(date +%Y%m%d%H%M%S)"
+	if cp -p "/etc/modprobe.d/${OPTIONS_FILE}" "${OPTIONS_BACKUP}"; then
+		echo "The installed ${OPTIONS_FILE} differs from the new one. Your copy was saved as:"
+		echo "${OPTIONS_BACKUP}"
+		echo "Merge your changes into /etc/modprobe.d/${OPTIONS_FILE} if you still need them."
+		echo
+	fi
+fi
+
 echo "Checking for previously installed drivers..."
 
 

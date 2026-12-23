@@ -100,7 +100,7 @@ echo "[monitor_mode] Configuring monitor helper for interface '$SELECTED_IFACE' 
 # From here on we write privileged files.
 on_error() {
   echo "[monitor_mode] Setup failed partway through; some files may have been written." >&2
-  echo "[monitor_mode] Run 'sudo ./remove-driver.sh' to clean up, then retry." >&2
+  echo "[monitor_mode] Run 'sudo ./remove-driver.sh MonitorOnly' to clean up (the driver stays installed), then retry." >&2
 }
 trap on_error ERR
 
@@ -241,7 +241,8 @@ EOF
     systemctl reload NetworkManager.service 2>/dev/null || systemctl try-restart NetworkManager.service 2>/dev/null || true
     ;;
   iwd)
-    echo "[monitor_mode] iwd ignores monitor-mode interfaces; no persistent config needed."
+    echo "[monitor_mode] iwd: no persistent configuration is written. iwd manages the adapter itself and may replace"
+    echo "[monitor_mode] the interface; if monitor mode does not stick, start iwd with --nointerfaces=${SELECTED_IFACE}."
     ;;
   connman)
     mkdir -p /etc/connman
@@ -317,7 +318,7 @@ SYSTEMCTL_PATH="$(command -v systemctl)"
 mkdir -p "$(dirname "$UDEV_RULE_PATH")"
 cat > "$UDEV_RULE_PATH" <<EOF
 # Automatically restart the monitor-mode service when the 8821au adapter is plugged in.
-# rtw88_8821au (rtw_8821au before kernel 6.16) is the in-kernel rtw88 driver, which the helper also detects.
+# rtw88_8821au (named rtw_8821au before kernel 6.16) is the USB driver name of the in-kernel rtw88 module rtw88_8821au.
 # Managed by monitor-mode.sh - do not edit manually.
 ACTION=="add", SUBSYSTEM=="net", DRIVERS=="${DRV_NAME}|rtw88_8821au|rtw_8821au", RUN+="$SYSTEMCTL_PATH --no-block restart wlan-monitor-8821au.service"
 EOF

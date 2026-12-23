@@ -15,7 +15,7 @@ What you get in this fork:
 - DKMS/non-DKMS driver installer for the 8821au module (from upstream)
 - An optional monitor-mode helper service, including scripts and a systemd unit, that simplifies enabling and maintaining monitor mode on the adapter
 - **Hot-plug support** via udev — the adapter automatically enters monitor mode when plugged in, even after boot
-- **Multi-distro network manager support** — works with NetworkManager, iwd, and ConnMan
+- **Multi-distro network manager support** — keeps the adapter away from NetworkManager and ConnMan; with iwd nothing is configured persistently (iwd manages the adapter itself and may replace the interface, in which case start it with `--nointerfaces=<iface>`)
 - **Channel hopping script** for passive scanning across 2.4 GHz and 5 GHz bands
 - Helper scripts to adjust driver options and to revert the monitor mode configuration
 
@@ -71,7 +71,8 @@ sudo ./install-driver.sh Monitor NoPrompt
 ### Check and undo
 
 - `./tools/status.sh` shows the driver, interface, mode and the installed service, NetworkManager/connman entries and udev rule.
-- `sudo ./remove-driver.sh` removes the driver, the service, the helper, the udev rule and the NetworkManager/connman entries, and returns the interface to managed mode.
+- `sudo ./remove-driver.sh` removes the driver, the service, the helper, the udev rule and the NetworkManager/connman entries, and returns the interface to managed mode. `sudo ./remove-driver.sh MonitorOnly` removes only the monitor-mode helper and keeps the driver.
+- `sudo ./install-driver.sh` keeps a changed `/etc/modprobe.d/8821au.conf` as `8821au.conf.bak-<timestamp>` (modprobe ignores it) before installing the default one.
 - `sudo ./tools/save-log.sh` writes the driver's kernel log lines to `rtw.log` (needs `rtw_drv_log_level` above 1 in [`8821au.conf`](8821au.conf)); MAC addresses are masked, but check for SSIDs before posting it in an issue.
 
 ## Channel Hopping

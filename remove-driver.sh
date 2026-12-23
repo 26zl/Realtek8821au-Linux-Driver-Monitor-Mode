@@ -11,11 +11,13 @@
 #
 # Optional arguments:
 #   NoPrompt         - run without interactive prompts
+#   MonitorOnly      - remove only the monitor-mode helper, keep the driver
 #   TARGET_IFACE=x   - specify which interface to return to NetworkManager
 #
 # Examples:
 #   $ sudo ./remove-driver.sh NoPrompt
 #   $ sudo ./remove-driver.sh TARGET_IFACE=wlan1
+#   $ sudo ./remove-driver.sh MonitorOnly
 #
 # Copyright(c) 2024 Nick Morrow
 #
@@ -174,13 +176,15 @@ fi
 cd "$SCRIPT_DIR" || exit 1
 
 print_usage() {
-	echo "Syntax $0 [NoPrompt] [TARGET_IFACE=name]"
+	echo "Syntax $0 [NoPrompt] [MonitorOnly] [TARGET_IFACE=name]"
 	echo "       NoPrompt       - noninteractive mode"
+	echo "       MonitorOnly    - remove only the monitor-mode helper, keep the driver"
 	echo "       TARGET_IFACE=x - interface to hand back to NetworkManager"
 	echo "       -h|--help      - Show help"
 }
 
 NO_PROMPT=0
+MONITOR_ONLY=0
 TARGET_IFACE_ENV="${TARGET_IFACE:-}"
 
 while [ $# -gt 0 ]
@@ -188,6 +192,8 @@ do
 	case $1 in
 		NoPrompt|noprompt|NOPROMPT)
 			NO_PROMPT=1 ;;
+		MonitorOnly|monitoronly|MONITORONLY|--monitor-only)
+			MONITOR_ONLY=1 ;;
 		TARGET_IFACE=*|TargetIface=*|target_iface=*)
 			TARGET_IFACE_ENV=${1#*=} ;;
 		-h|--help|help|-help)
@@ -204,6 +210,11 @@ done
 TARGET_IFACE="$TARGET_IFACE_ENV"
 
 remove_monitor_helper
+
+if [ "$MONITOR_ONLY" -eq 1 ]; then
+	echo "The monitor-mode helper was removed. The driver was left installed."
+	exit 0
+fi
 
 echo ": ---------------------------"
 
