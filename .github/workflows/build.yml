@@ -66,3 +66,39 @@ jobs:
         run: |
           make clean
           make -j"$(nproc)" CC=${{ matrix.compiler.cc }}
+
+  # Distribution kernels backport cfg80211/USB API changes; the headers of the
+  # newest packaged kernel are installed on every run so a new backport shows up.
+  debian_12:
+    runs-on: ubuntu-24.04
+    container: debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+    name: Debian 12 (latest packaged headers)
+    steps:
+      - name: Install deps
+        run: |
+          apt-get update -q
+          apt-get install -y gcc make bc kmod git linux-headers-amd64
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build
+        run: |
+          set -o pipefail
+          kver="$(basename "$(printf '%s\n' /lib/modules/* | sort -V | tail -n1)")"
+          make clean
+          make -j"$(nproc)" V=1 KVER="$kver" KSRC="/lib/modules/$kver/build" 2>&1 | tee build.log
+          echo "Probe flags:"; grep -o -- '-DRTW_[A-Z_]*' build.log | sort -u
+
+  fedora:
+    runs-on: ubuntu-24.04
+    container: registry.fedoraproject.org/fedora:45@sha256:278bbb8021a5529d295f10999b12253c788bd9c51552637ce1e66386a9669ca0
+    name: Fedora 45 (latest packaged headers)
+    steps:
+      - name: Install deps
+        run: dnf install -y gcc make bc kmod git kernel-devel elfutils-libelf-devel
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build
+        run: |
+          set -o pipefail
+          kver="$(basename "$(printf '%s\n' /usr/src/kernels/* | sort -V | tail -n1)")"
+          make clean
+          make -j"$(nproc)" V=1 KVER="$kver" KSRC="/usr/src/kernels/$kver" 2>&1 | tee build.log
+          echo "Probe flags:"; grep -o -- '-DRTW_[A-Z_]*' build.log | sort -u

@@ -40,7 +40,10 @@ substring-safe and idempotent, that `tools/channel-hop.sh` skips refused
 channels and stops when none can be set, and that `tools/save-log.sh` masks
 MAC addresses. Add a test there when you change that logic.
 The Build CI compiles the driver on Ubuntu 22.04 and 24.04 with several GCC
-versions; it matters for merges from upstream, not for script changes.
+versions and, in containers, against the newest packaged headers of Debian 12
+and Fedora 45 (their kernels backport API changes; the images are pinned by
+digest, which Dependabot cannot update in a workflow, so bump them by hand);
+it matters for merges from upstream, not for script changes.
 
 ## Style
 
