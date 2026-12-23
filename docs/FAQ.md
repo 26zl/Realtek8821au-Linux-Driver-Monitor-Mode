@@ -11,7 +11,7 @@ related problem, turn secure boot off in the system BIOS and reboot.  If
 the driver works as expected after reboot, then the problem is likely
 related to Secure Boot.
 
-What will increase my chances of having a sucessessful installation on a
+What will increase my chances of having a successful installation on a
 system that has Secure Boot on?
 
 First and foremost, make sure Secure Boot is on when you initially
@@ -40,12 +40,11 @@ Here is a link regarding Debian and Secure Boot:
 
 https://wiki.debian.org/SecureBoot
 
-If you are using a basic command line (non-dkms) installation, see the
-following section in the README:
-
-Manual Installation Instructions
-
-It provides secure boot instructions for a manual installation.
+For a basic command line (non-dkms) installation, `install-driver.sh`
+runs `make sign-install` when Secure Boot is on. It creates a signing
+key (`MOK.der`), asks you to enroll it with `mokutil --import` and signs
+the module with it. Reboot and finish the enrollment in the MOK manager
+screen, otherwise the module is rejected at load time.
 
 -----
 
