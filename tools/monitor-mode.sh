@@ -5,6 +5,9 @@
 
 set -euo pipefail
 
+# Files written below are executed or read by root; keep them from being group/world writable.
+umask 022
+
 if [ "$(id -u)" -ne 0 ]; then
   echo "[monitor_mode] Please run this script with sudo." >&2
   exit 1
@@ -63,7 +66,7 @@ detect_net_manager() {
 
 find_8821au_iface() {
   local iface modpath mod
-  for path in /sys/class/net/wlan* /sys/class/net/wlx*; do
+  for path in /sys/class/net/wl*; do
     [ -e "$path" ] || continue
     iface="$(basename "$path")"
     modpath="$(readlink -f "$path/device/driver/module" 2>/dev/null || true)"
@@ -116,7 +119,7 @@ TARGET_IFACE="${TARGET_IFACE:-}"
 
 find_iface() {
   local iface modpath mod
-  for path in /sys/class/net/wlan* /sys/class/net/wlx*; do
+  for path in /sys/class/net/wl*; do
     [ -e "$path" ] || continue
     iface="$(basename "$path")"
     modpath="$(readlink -f "$path/device/driver/module" 2>/dev/null || true)"
@@ -173,7 +176,9 @@ main() {
   command_exists rfkill && rfkill unblock wifi || true
 
   # Scoped to wifi: a hard-blocked Bluetooth radio is unrelated and must not abort.
-  if command_exists rfkill && rfkill list wifi 2>/dev/null | grep -q "Hard blocked: yes"; then
+  local rfkill_state=""
+  command_exists rfkill && rfkill_state="$(rfkill list wifi 2>/dev/null || true)"
+  if [[ "$rfkill_state" == *"Hard blocked: yes"* ]]; then
     LOG "Adapter is hard-blocked (hardware switch). Enable Wi‑Fi and retry."
     exit 1
   fi
@@ -195,22 +200,21 @@ main() {
     nmcli dev set "$iface" managed no || true
   elif command_exists iwctl; then
     iwctl station "$iface" disconnect 2>/dev/null || true
-  elif command_exists connmanctl; then
-    connmanctl disable wifi 2>/dev/null || true
   fi
 
   sleep 0.5  # allow udev to finish attaching the device
   ip link set "$iface" down || true
-  if ! iw dev "$iface" set type monitor 2>/dev/null; then
+  if ! iw dev "$iface" set type monitor; then
     LOG "Failed to set '$iface' to monitor mode."
     exit 1
   fi
   ip link set "$iface" up
-  if ! iw dev "$iface" set channel "$CHANNEL"; then
-    LOG "Warning: could not set channel $CHANNEL (invalid/unsupported); staying on the adapter's default channel."
+  if iw dev "$iface" set channel "$CHANNEL"; then
+    LOG "Now in monitor mode on channel $CHANNEL. Current iw state:"
+  else
+    LOG "Warning: channel $CHANNEL is not allowed here (regulatory domain) or not supported; not forcing it."
+    LOG "Now in monitor mode on the adapter's current channel. Current iw state:"
   fi
-
-  LOG "Now in monitor mode on channel $CHANNEL. Current iw state:"
   iw dev | sed -n "/Interface $iface/,/^$/p"
 }
 
@@ -310,6 +314,7 @@ EOF
 # Install udev rule for hot-plug support
 echo "[monitor_mode] Installing udev rule for hot-plug support..."
 SYSTEMCTL_PATH="$(command -v systemctl)"
+mkdir -p "$(dirname "$UDEV_RULE_PATH")"
 cat > "$UDEV_RULE_PATH" <<EOF
 # Automatically restart the monitor-mode service when the 8821au adapter is plugged in.
 # rtw88_8821au (rtw_8821au before kernel 6.16) is the in-kernel rtw88 driver, which the helper also detects.

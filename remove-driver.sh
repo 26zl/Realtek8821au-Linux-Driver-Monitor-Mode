@@ -63,7 +63,7 @@ command_exists() {
 }
 
 find_8821au_iface() {
-	for path in /sys/class/net/wlan* /sys/class/net/wlx*; do
+	for path in /sys/class/net/wl*; do
 		[ -e "$path" ] || continue
 		iface=${path##*/}
 		modpath=$(readlink -f "$path/device/driver/module" 2>/dev/null)
@@ -82,9 +82,16 @@ find_8821au_iface() {
 remove_monitor_helper() {
 	echo "Removing monitor-mode helper (if present)..."
 
+	helper_installed=0
+	if [ -e "$UNIT" ] || [ -e "$HELPER" ] || [ -e "$NM_CONF" ] || [ -e "$UDEV_RULE" ]; then
+		helper_installed=1
+	fi
+
 	if command_exists systemctl; then
 		systemctl disable --now "$SERVICE" 2>/dev/null || true
 	fi
+	nm_conf_existed=0
+	[ -e "$NM_CONF" ] && nm_conf_existed=1
 	rm -f "$UNIT" "$HELPER" "$NM_CONF"
 
 	# Remove udev hot-plug rule
@@ -94,7 +101,9 @@ remove_monitor_helper() {
 	fi
 
 	# Remove connman blacklist entry
+	connman_marker_existed=0
 	if [ -f "$CONNMAN_MARKER" ]; then
+		connman_marker_existed=1
 		marker_iface="$(cat "$CONNMAN_MARKER" 2>/dev/null || true)"
 		if [ -n "$marker_iface" ] && [ -f /etc/connman/main.conf ]; then
 			# Remove only the exact interface token (not substrings) from the
@@ -112,10 +121,10 @@ remove_monitor_helper() {
 					}
 					{ print }
 				' /etc/connman/main.conf > /etc/connman/main.conf.tmp; then
-				mv /etc/connman/main.conf.tmp /etc/connman/main.conf
-			else
-				rm -f /etc/connman/main.conf.tmp
+				# Write in place to keep main.conf's owner, mode and SELinux context.
+				cat /etc/connman/main.conf.tmp > /etc/connman/main.conf
 			fi
+			rm -f /etc/connman/main.conf.tmp
 		fi
 		rm -f "$CONNMAN_MARKER"
 	fi
@@ -124,20 +133,35 @@ remove_monitor_helper() {
 		systemctl daemon-reload 2>/dev/null || true
 	fi
 
+	# NetworkManager has to re-read conf.d even when the adapter is unplugged.
+	if [ "$nm_conf_existed" -eq 1 ] && command_exists systemctl; then
+		systemctl reload NetworkManager 2>/dev/null || nmcli general reload 2>/dev/null || true
+	fi
+
 	iface="$TARGET_IFACE"
 	if [ -z "$iface" ]; then
 		iface=$(find_8821au_iface 2>/dev/null || true)
+	fi
+
+	# The helper left the interface in monitor mode; put it back (the in-kernel driver stays loaded).
+	if [ "$helper_installed" -eq 1 ] && [ -n "$iface" ] && command_exists iw && command_exists ip \
+		&& iw dev "$iface" info 2>/dev/null | grep -q "type monitor"; then
+		ip link set "$iface" down 2>/dev/null || true
+		iw dev "$iface" set type managed 2>/dev/null || true
+		ip link set "$iface" up 2>/dev/null || true
 	fi
 
 	# Re-manage the interface in whichever network manager is active
 	if [ -n "$iface" ]; then
 		if command_exists nmcli; then
 			nmcli dev set "$iface" managed yes 2>/dev/null || true
-			( systemctl reload NetworkManager 2>/dev/null || nmcli general reload 2>/dev/null ) || true
 		elif command_exists connmanctl; then
 			connmanctl enable wifi 2>/dev/null || true
-			systemctl try-restart connman.service 2>/dev/null || true
 		fi
+	fi
+
+	if [ "$connman_marker_existed" -eq 1 ] && command_exists systemctl; then
+		systemctl try-restart connman.service 2>/dev/null || true
 	fi
 }
 
