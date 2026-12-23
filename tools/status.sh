@@ -47,7 +47,7 @@ fi
 echo
 echo "Interface"
 found_iface=""
-for path in /sys/class/net/wlan* /sys/class/net/wlx*; do
+for path in /sys/class/net/wl*; do
 	[ -e "$path" ] || continue
 	iface="${path##*/}"
 	modpath="$(readlink -f "$path/device/driver/module" 2>/dev/null || true)"

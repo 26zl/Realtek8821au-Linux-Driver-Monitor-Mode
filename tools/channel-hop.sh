@@ -59,7 +59,8 @@ if ! awk -v dwell="$DWELL" 'BEGIN { exit(dwell > 0 ? 0 : 1) }'; then
 fi
 
 # Require monitor mode up front.
-if ! iw dev "$IFACE" info 2>/dev/null | grep -q "type monitor"; then
+IFACE_INFO="$(iw dev "$IFACE" info 2>/dev/null || true)"
+if [[ "$IFACE_INFO" != *"type monitor"* ]]; then
   echo "Interface '$IFACE' is not in monitor mode." >&2
   echo "Enable it first, e.g.: sudo TARGET_IFACE=$IFACE ./tools/monitor-mode.sh" >&2
   exit 1
@@ -100,11 +101,18 @@ trap cleanup INT TERM
 echo "Hopping $BAND_LABEL channels on $IFACE (dwell ${DWELL}s) — Ctrl+C to stop"
 
 while true; do
+  switched=0
   for ch in $CHANNELS; do
     # Skip channels blocked by regulatory domain (iw returns non-zero)
     if iw dev "$IFACE" set channel "$ch" 2>/dev/null; then
+      switched=1
       printf "\r[channel-hop] %s  ch %-3s  " "$IFACE" "$ch"
     fi
     sleep "$DWELL"
   done
+  if [ "$switched" -eq 0 ]; then
+    printf "\n"
+    echo "No channel could be set on $IFACE (adapter unplugged, left monitor mode, or none allowed in this regulatory domain)." >&2
+    exit 1
+  fi
 done

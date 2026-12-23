@@ -60,6 +60,15 @@ ifeq ($(shell awk '/[(][*]set_monitor_channel[)]/,/;/' $(srctree)/include/net/cf
 ccflags-y += -DRTW_MONITOR_CHANNEL_NETDEV
 endif
 
+# Stable and distribution kernels backport API changes without changing the version number: the headers decide.
+# Without a readable header no flag is set, so the version checks in the source decide as before.
+ifeq ($(shell test -r $(srctree)/include/linux/usb.h && ! grep -q drvwrap $(srctree)/include/linux/usb.h && echo y),y)
+ccflags-y += -DRTW_USB_NO_DRVWRAP
+endif
+ifeq ($(shell awk '/[(][*]tdls_mgmt[)]/,/;/' $(srctree)/include/net/cfg80211.h 2>/dev/null | grep -q link_id && echo y),y)
+ccflags-y += -DRTW_TDLS_MGMT_LINK_ID
+endif
+
 EXTRA_LDFLAGS += --strip-debug
 
 CONFIG_AUTOCFG_CP = n
