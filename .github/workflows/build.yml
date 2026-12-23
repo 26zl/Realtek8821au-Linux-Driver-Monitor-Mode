@@ -80,6 +80,7 @@ jobs:
           apt-get install -y gcc make bc kmod git linux-headers-amd64
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build
+        shell: bash
         run: |
           set -o pipefail
           kver="$(basename "$(printf '%s\n' /lib/modules/* | sort -V | tail -n1)")"
@@ -96,6 +97,7 @@ jobs:
         run: dnf install -y gcc make bc kmod git kernel-devel elfutils-libelf-devel
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build
+        shell: bash
         run: |
           set -o pipefail
           kver="$(basename "$(printf '%s\n' /usr/src/kernels/* | sort -V | tail -n1)")"
