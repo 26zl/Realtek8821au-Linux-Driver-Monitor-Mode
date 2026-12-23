@@ -4,15 +4,15 @@
 #
 # To make this file executable:
 #
-# $ chmod +x save-log.sh
+# $ chmod +x tools/save-log.sh
 #
 # To execute this file:
 #
-# $ sudo ./save-log.sh
+# $ sudo ./tools/save-log.sh
 #
 # or
 #
-# $ sudo sh save-log.sh
+# $ sudo sh tools/save-log.sh
 
 SCRIPT_NAME="tools/save-log.sh"
 
@@ -28,8 +28,14 @@ fi
 # deletes existing log
 rm -f -- rtw.log
 
-dmesg | cut -d"]" -f2- | grep "RTW" >> rtw.log
+# The log is usually pasted into public issues: hide the last three bytes of every MAC address.
+# SSIDs and other names that the driver logs are not masked.
+rtw_lines="$(dmesg | cut -d"]" -f2- | grep "RTW")"
 RESULT=$?
+if [ "$RESULT" -eq 0 ]; then
+	printf '%s\n' "$rtw_lines" \
+		| sed -E 's/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){2}):[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}/\1:xx:xx:xx/g' >> rtw.log
+fi
 
 
 # grep exit status: 0 = matched, 1 = no lines matched (not an error), >1 = real error
@@ -39,5 +45,5 @@ if [ "$RESULT" -gt 1 ]; then
 elif [ "$RESULT" -eq 1 ]; then
 	echo "No RTW lines found in the kernel log. Did you set a log level > 0 ?"
 else
-	echo "rtw.log saved successfully."
+	echo "rtw.log saved successfully. MAC addresses are masked; check it for SSIDs before sharing it."
 fi
