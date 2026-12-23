@@ -316,8 +316,6 @@ echo ": ---------------------------"
 
 echo
 echo "Starting installation."
-echo "Copying ${OPTIONS_FILE} to /etc/modprobe.d"
-cp -f ${OPTIONS_FILE} /etc/modprobe.d
 
 
 # determine if dkms is installed and run the appropriate installation routines
@@ -373,7 +371,7 @@ else
 
 # 	the dkms add command requires source in /usr/src/${DRV_NAME}-${DRV_VERSION}
 	echo "Copying source files to /usr/src/${DRV_NAME}-${DRV_VERSION}"
-	cp -r "${DRV_DIR}" /usr/src/"${DRV_NAME}-${DRV_VERSION}"
+	cp -R "${DRV_DIR}" /usr/src/"${DRV_NAME}-${DRV_VERSION}"
 	# dkms only needs the driver source; drop the VCS dir from the copy.
 	rm -rf /usr/src/"${DRV_NAME}-${DRV_VERSION}/.git"
 
@@ -442,7 +440,19 @@ else
 		echo ": ---------------------------"
 		echo
 	fi
+
+	# dkms only signs the module when a signing key is set up; an unsigned one is rejected at load.
+	if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>&1 | grep -qi enabled; then
+		echo "Secure Boot is enabled. The module only loads if it was signed with a key you enrolled (MOK)."
+		echo "If the adapter does not work after a reboot, see docs/FAQ.md (Secure Boot)."
+		echo
+	fi
 fi
+
+# The options file blacklists the in-kernel rtw88_8821au, so it is only put in place once this
+# driver is installed; after a failed build the in-kernel driver keeps working.
+echo "Copying ${OPTIONS_FILE} to /etc/modprobe.d"
+cp -f "${OPTIONS_FILE}" /etc/modprobe.d
 
 
 # optional monitor-mode configuration
